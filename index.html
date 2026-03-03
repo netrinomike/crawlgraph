@@ -138,6 +138,7 @@ body {
 /* ---- Graph Area ---- */
 #graph-container {
   position: fixed; top: 48px; left: 280px; right: 0; bottom: 0;
+  transition: right 0.25s ease;
 }
 #edge-canvas, #node-svg {
   position: absolute; top: 0; left: 0; width: 100%; height: 100%;
@@ -166,6 +167,150 @@ circle.node { cursor: pointer; transition: opacity 0.2s; }
 /* Traffic legend gradient */
 .gradient-bar { height: 10px; border-radius: 3px; margin: 4px 0; }
 .gradient-labels { display: flex; justify-content: space-between; font-size: 9px; color: rgba(255,255,255,0.4); }
+
+/* ---- Chat Panel ---- */
+#chat-toggle {
+  display: flex; align-items: center; gap: 6px; padding: 5px 12px;
+  border: 1px solid rgba(255,255,255,0.3); background: transparent;
+  color: rgba(255,255,255,0.7); font-size: 12px; cursor: pointer; border-radius: 4px;
+  transition: all 0.15s; margin-left: auto; flex-shrink: 0;
+}
+#chat-toggle:hover { background: rgba(255,255,255,0.1); color: #fff; }
+#chat-toggle.active { background: rgba(255,255,255,0.2); color: #fff; }
+#chat-toggle .status-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: #E69F00;
+  flex-shrink: 0;
+}
+#chat-toggle .status-dot.ready { background: #009E73; }
+
+#chat-panel {
+  position: fixed; top: 48px; right: -380px; width: 380px; height: calc(100vh - 48px);
+  background: #111318; border-left: 1px solid rgba(255,255,255,0.08);
+  display: flex; flex-direction: column; z-index: 90;
+  transition: right 0.25s ease;
+}
+#chat-panel.open { right: 0; }
+body.chat-open #graph-container { right: 380px; }
+body.chat-open #stats { right: 392px; }
+body.chat-open #legend { right: 392px; }
+
+#chat-header {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  border-bottom: 1px solid rgba(255,255,255,0.08); flex-shrink: 0;
+}
+#chat-header select {
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+  color: #ddd; font-size: 11px; padding: 3px 6px; border-radius: 4px; outline: none;
+}
+.chat-hdr-btn {
+  background: none; border: none; color: rgba(255,255,255,0.4); cursor: pointer;
+  font-size: 14px; padding: 2px 6px; border-radius: 3px;
+}
+.chat-hdr-btn:hover { color: #fff; background: rgba(255,255,255,0.1); }
+
+#chat-messages {
+  flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+}
+#chat-messages::-webkit-scrollbar { width: 6px; }
+#chat-messages::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+
+.msg {
+  max-width: 95%; padding: 8px 12px; border-radius: 8px; font-size: 13px;
+  line-height: 1.5; word-wrap: break-word; white-space: pre-wrap;
+}
+.msg.user {
+  align-self: flex-end; background: rgba(86,180,233,0.2); color: #ddd;
+  border-bottom-right-radius: 2px;
+}
+.msg.assistant {
+  align-self: flex-start; background: rgba(255,255,255,0.06); color: #ddd;
+  border-bottom-left-radius: 2px;
+}
+.msg.assistant p { margin: 0 0 8px 0; }
+.msg.assistant p:last-child { margin-bottom: 0; }
+.msg.assistant ul, .msg.assistant ol { margin: 4px 0 8px 20px; }
+.msg.assistant li { margin-bottom: 2px; }
+.msg.assistant strong { color: #fff; }
+.msg.assistant code {
+  background: rgba(255,255,255,0.1); padding: 1px 4px; border-radius: 3px;
+  font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px;
+}
+.msg.error {
+  align-self: center; background: rgba(213,94,0,0.2); color: #ffb0a0;
+  font-size: 12px; text-align: center;
+}
+.msg.system-msg {
+  align-self: center; color: rgba(255,255,255,0.4); font-size: 12px;
+  text-align: center; padding: 4px 8px;
+}
+
+.tool-chip {
+  align-self: flex-start; font-size: 11px; color: rgba(255,255,255,0.35);
+  padding: 3px 8px; cursor: pointer; border-radius: 4px;
+  background: rgba(255,255,255,0.03);
+}
+.tool-chip:hover { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.5); }
+.tool-chip .tool-detail {
+  display: none; margin-top: 4px; font-size: 10px; color: rgba(255,255,255,0.25);
+  white-space: pre-wrap; max-height: 120px; overflow-y: auto; font-family: monospace;
+}
+.tool-chip.expanded .tool-detail { display: block; }
+
+.typing-indicator {
+  align-self: flex-start; padding: 8px 12px; font-size: 12px;
+  color: rgba(255,255,255,0.35); font-style: italic;
+}
+
+#chat-input-area {
+  display: flex; gap: 8px; padding: 10px 12px;
+  border-top: 1px solid rgba(255,255,255,0.08); flex-shrink: 0;
+}
+#chat-input {
+  flex: 1; resize: none; background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.12); border-radius: 6px;
+  color: #ddd; font-size: 13px; padding: 8px 10px; outline: none;
+  font-family: inherit; min-height: 38px; max-height: 120px;
+}
+#chat-input:focus { border-color: rgba(86,180,233,0.5); }
+#chat-input::placeholder { color: rgba(255,255,255,0.25); }
+#chat-send {
+  background: #56B4E9; border: none; color: #fff; border-radius: 6px;
+  padding: 0 14px; cursor: pointer; font-size: 13px; flex-shrink: 0;
+  transition: background 0.15s;
+}
+#chat-send:hover { background: #6cc4f5; }
+#chat-send:disabled { background: rgba(86,180,233,0.3); cursor: default; }
+
+/* ---- API Key Modal ---- */
+#key-modal-overlay {
+  position: fixed; inset: 0; z-index: 500; background: rgba(0,0,0,0.6);
+  display: none; align-items: center; justify-content: center;
+}
+#key-modal-overlay.visible { display: flex; }
+#key-modal {
+  background: #1a1d23; border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 10px; padding: 24px; width: 360px; max-width: 90vw;
+}
+#key-modal h3 { font-size: 15px; color: #fff; margin-bottom: 6px; }
+#key-modal p { font-size: 12px; color: rgba(255,255,255,0.5); margin-bottom: 14px; line-height: 1.5; }
+#key-modal input {
+  width: 100%; padding: 8px 10px; background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.15); border-radius: 5px;
+  color: #ddd; font-size: 13px; font-family: monospace; outline: none;
+  margin-bottom: 12px;
+}
+#key-modal input:focus { border-color: rgba(86,180,233,0.5); }
+#key-modal .modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+#key-modal .modal-btns button {
+  padding: 6px 16px; border-radius: 5px; font-size: 12px; cursor: pointer; border: none;
+}
+#key-modal .btn-save { background: #56B4E9; color: #fff; }
+#key-modal .btn-save:hover { background: #6cc4f5; }
+#key-modal .btn-clear { background: rgba(213,94,0,0.2); color: #ffb0a0; }
+#key-modal .btn-clear:hover { background: rgba(213,94,0,0.3); }
+#key-modal .btn-cancel { background: rgba(255,255,255,0.1); color: #ddd; }
+#key-modal .btn-cancel:hover { background: rgba(255,255,255,0.15); }
+#key-modal .key-error { color: #D55E00; font-size: 11px; margin-bottom: 8px; display: none; }
 
 /* ---- Stats ---- */
 #stats {
@@ -212,6 +357,7 @@ circle.node { cursor: pointer; transition: opacity 0.2s; }
     <div class="field"><span class="label">In</span><span class="badge in" id="info-in">—</span></div>
     <div class="field"><span class="label">Out</span><span class="badge out" id="info-out">—</span></div>
   </div>
+  <button id="chat-toggle" title="AI Chat"><span class="status-dot"></span>Chat</button>
 </div>
 
 <!-- Sidebar -->
@@ -260,6 +406,43 @@ circle.node { cursor: pointer; transition: opacity 0.2s; }
   <div class="tt-path"></div>
   <div class="tt-stats"></div>
   <div class="tt-channels"></div>
+</div>
+
+<!-- Chat Panel -->
+<div id="chat-panel">
+  <div id="chat-header">
+    <select id="chat-model">
+      <option value="anthropic/claude-3.5-haiku">Claude 3.5 Haiku</option>
+      <option value="openai/gpt-4o-mini">GPT-4o Mini</option>
+      <option value="google/gemini-2.5-flash">Gemini 2.5 Flash</option>
+      <option value="anthropic/claude-sonnet-4">Claude Sonnet 4</option>
+      <option value="openai/gpt-4o">GPT-4o</option>
+    </select>
+    <span style="flex:1"></span>
+    <button class="chat-hdr-btn" id="chat-clear-btn" title="Clear conversation">&#x2715;</button>
+    <button class="chat-hdr-btn" id="chat-settings-btn" title="API key settings">&#x2699;</button>
+  </div>
+  <div id="chat-messages"></div>
+  <div id="chat-input-area">
+    <textarea id="chat-input" rows="1" placeholder="Ask about site structure or traffic..."></textarea>
+    <button id="chat-send" disabled>Send</button>
+  </div>
+</div>
+
+<!-- API Key Modal -->
+<div id="key-modal-overlay">
+  <div id="key-modal">
+    <h3>OpenRouter API Key</h3>
+    <p>Enter your <a href="https://openrouter.ai/keys" target="_blank" style="color:#56B4E9">OpenRouter</a> API key to enable AI chat. One key works with Claude, GPT, Gemini, and more. Your key is stored in your browser only.</p>
+    <div class="key-error" id="key-error"></div>
+    <input type="password" id="key-input" placeholder="sk-or-..." autocomplete="off">
+    <div class="modal-btns">
+      <button class="btn-clear" id="key-clear-btn">Clear</button>
+      <span style="flex:1"></span>
+      <button class="btn-cancel" id="key-cancel-btn">Cancel</button>
+      <button class="btn-save" id="key-save-btn">Save</button>
+    </div>
+  </div>
 </div>
 
 <script src="https://d3js.org/d3.v7.min.js"></script>
@@ -1196,6 +1379,651 @@ async function init() {
 
   // Hide loading
   document.getElementById('loading').classList.add('hidden');
+
+  // Chat
+  initChat();
+}
+
+// ============================================================
+// AI CHAT
+// ============================================================
+
+// --- API Key Management ---
+function getApiKey() { return localStorage.getItem('crawlgraph_api_key') || ''; }
+function setApiKey(k) { localStorage.setItem('crawlgraph_api_key', k); updateKeyStatus(); }
+function clearApiKey() { localStorage.removeItem('crawlgraph_api_key'); updateKeyStatus(); }
+function updateKeyStatus() {
+  const dot = document.querySelector('#chat-toggle .status-dot');
+  const hasKey = !!getApiKey();
+  dot.classList.toggle('ready', hasKey);
+  document.getElementById('chat-send').disabled = !hasKey;
+}
+
+// --- Chat Model ---
+function getChatModel() { return localStorage.getItem('crawlgraph_chat_model') || 'anthropic/claude-3.5-haiku'; }
+
+// --- Tool Definitions (OpenAI function calling format for OpenRouter) ---
+const CHAT_TOOLS = [
+  {
+    type: 'function',
+    function: {
+      name: 'query_nodes',
+      description: 'Search and filter pages. Returns matching pages with path, title, group, in_links, out_links, and traffic. Use this to answer questions about which pages exist, find pages by name, or rank pages.',
+      parameters: {
+        type: 'object',
+        properties: {
+          search: { type: 'string', description: 'Text to match in path or title (case-insensitive)' },
+          group: { type: 'string', description: 'Filter by category: blog, profile, expertise, howto, glossary, litigation, training, techtalk, other' },
+          min_in_links: { type: 'integer', description: 'Minimum inbound link count' },
+          sort_by: { type: 'string', enum: ['in_links', 'out_links', 'traffic'], description: 'Sort results by this field (descending)' },
+          limit: { type: 'integer', description: 'Max results to return (default 10, max 50)' }
+        }
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_node_detail',
+      description: 'Get full details for a specific page: neighbors (inbound/outbound links), traffic across all years, and channel breakdown. Use the page path (e.g. "/blog/some-page").',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'Page path, e.g. "/about"' }
+        },
+        required: ['path']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_graph_stats',
+      description: 'Get overall graph summary: total pages, edges, category counts, top pages by inbound links, traffic summary by year.',
+      parameters: { type: 'object', properties: {} }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'find_path',
+      description: 'Find the shortest link path between two pages using content edges (excluding hub links).',
+      parameters: {
+        type: 'object',
+        properties: {
+          from_path: { type: 'string', description: 'Starting page path' },
+          to_path: { type: 'string', description: 'Destination page path' }
+        },
+        required: ['from_path', 'to_path']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'get_orphan_pages',
+      description: 'Find pages with structural issues: orphans (0 inbound content links), dead ends (0 outbound), or high-traffic pages with few inbound links.',
+      parameters: {
+        type: 'object',
+        properties: {
+          type: { type: 'string', enum: ['orphan', 'dead_end', 'high_traffic_low_links'], description: 'Type of structural issue to find' },
+          limit: { type: 'integer', description: 'Max results (default 20)' }
+        },
+        required: ['type']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'select_node',
+      description: 'Select and zoom to a page in the graph viewer to visually highlight it. Use this when discussing a specific page.',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'Page path to select' }
+        },
+        required: ['path']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'set_view',
+      description: 'Change the graph viewer settings: switch mode, change year, adjust depth, toggle category visibility, or change traffic type.',
+      parameters: {
+        type: 'object',
+        properties: {
+          mode: { type: 'string', enum: ['structure', 'traffic'], description: 'View mode' },
+          year: { type: 'string', description: 'Traffic year (e.g. "2024")' },
+          depth: { type: 'integer', description: 'Neighborhood depth (0-4)' },
+          show_groups: { type: 'array', items: { type: 'string' }, description: 'Category groups to show (hides all others). E.g. ["blog","expertise"]' },
+          traffic_type: { type: 'string', enum: ['all', 'landing'], description: 'Traffic metric type' }
+        }
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'clear_selection',
+      description: 'Deselect the currently selected node and reset the view.',
+      parameters: { type: 'object', properties: {} }
+    }
+  }
+];
+
+// --- Tool Dispatcher ---
+function executeTool(name, input) {
+  switch (name) {
+    case 'query_nodes': {
+      let results = [...nodes];
+      if (input.search) {
+        const q = input.search.toLowerCase();
+        results = results.filter(n => n.path.toLowerCase().includes(q) || (n.title && n.title.toLowerCase().includes(q)));
+      }
+      if (input.group) results = results.filter(n => n.group === input.group);
+      if (input.min_in_links) results = results.filter(n => n.in_links >= input.min_in_links);
+      const sortBy = input.sort_by || 'in_links';
+      if (sortBy === 'traffic') {
+        results.sort((a, b) => getTrafficSessions(b) - getTrafficSessions(a));
+      } else {
+        results.sort((a, b) => (b[sortBy] || 0) - (a[sortBy] || 0));
+      }
+      const limit = Math.min(input.limit || 10, 50);
+      results = results.slice(0, limit);
+      return results.map(n => ({
+        path: n.path, title: n.title || '', group: n.group,
+        in_links: n.in_links, out_links: n.out_links,
+        traffic: gaData ? getTrafficSessions(n) : undefined
+      }));
+    }
+    case 'get_node_detail': {
+      const n = nodes.find(nd => nd.path === input.path || nd.path === input.path.toLowerCase());
+      if (!n) return { error: 'Page not found: ' + input.path };
+      const adj = contentAdj.get(n.id) || [];
+      const inbound = adj.filter(a => !a.outgoing).map(a => ({ path: a.other.path, title: a.other.title || '' }));
+      const outbound = adj.filter(a => a.outgoing).map(a => ({ path: a.other.path, title: a.other.title || '' }));
+      const detail = {
+        path: n.path, title: n.title || '', group: n.group, group_label: GROUP_LABELS[n.group] || n.group,
+        in_links: n.in_links, out_links: n.out_links,
+        inbound_neighbors: inbound.slice(0, 30), outbound_neighbors: outbound.slice(0, 30)
+      };
+      if (gaData) {
+        const pg = gaData.pages[n.path];
+        if (pg && pg.yearly) {
+          detail.traffic = {};
+          for (const [yr, data] of Object.entries(pg.yearly)) {
+            detail.traffic[yr] = { sessions: data.sessions, pageviews: data.pageviews, users: data.users };
+          }
+        }
+        if (pg && pg.landing && pg.landing[currentYear]) {
+          detail.channels = {};
+          for (const [ch, data] of Object.entries(pg.landing[currentYear])) {
+            detail.channels[ch] = data.sessions;
+          }
+        }
+      }
+      return detail;
+    }
+    case 'get_graph_stats': {
+      const groupCounts = {};
+      for (const n of nodes) groupCounts[n.group] = (groupCounts[n.group] || 0) + 1;
+      const top = [...nodes].sort((a, b) => b.in_links - a.in_links).slice(0, 10)
+        .map(n => ({ path: n.path, title: n.title || '', in_links: n.in_links }));
+      const stats = {
+        total_pages: nodes.length, content_edges: contentEdges.length,
+        categories: groupCounts, top_pages_by_inbound: top
+      };
+      if (gaData) {
+        stats.traffic_years = gaData.years;
+        stats.traffic_by_year = {};
+        for (const yr of gaData.years) {
+          let total = 0;
+          const savedYear = currentYear;
+          currentYear = yr;
+          for (const n of nodes) total += getTrafficSessions(n);
+          currentYear = savedYear;
+          stats.traffic_by_year[yr] = total;
+        }
+      }
+      return stats;
+    }
+    case 'find_path': {
+      const fromNode = nodes.find(n => n.path === input.from_path || n.path === input.from_path.toLowerCase());
+      const toNode = nodes.find(n => n.path === input.to_path || n.path === input.to_path.toLowerCase());
+      if (!fromNode) return { error: 'Start page not found: ' + input.from_path };
+      if (!toNode) return { error: 'End page not found: ' + input.to_path };
+      // BFS with predecessor tracking
+      const pred = new Map();
+      pred.set(fromNode.id, null);
+      let frontier = [fromNode.id];
+      let found = false;
+      while (frontier.length > 0 && !found) {
+        const next = [];
+        for (const nid of frontier) {
+          const adj = contentAdj.get(nid) || [];
+          for (const a of adj) {
+            if (!pred.has(a.other.id)) {
+              pred.set(a.other.id, nid);
+              if (a.other.id === toNode.id) { found = true; break; }
+              next.push(a.other.id);
+            }
+          }
+          if (found) break;
+        }
+        frontier = next;
+      }
+      if (!found) return { error: 'No path found between these pages (content edges only, excluding hub links)' };
+      const path = [];
+      let cur = toNode.id;
+      while (cur !== null) {
+        const n = nodes.find(nd => nd.id === cur);
+        path.unshift(n ? n.path : cur);
+        cur = pred.get(cur);
+      }
+      return { path, hops: path.length - 1 };
+    }
+    case 'get_orphan_pages': {
+      const limit = Math.min(input.limit || 20, 50);
+      let results;
+      if (input.type === 'orphan') {
+        const hasInbound = new Set();
+        for (const e of contentEdges) {
+          const tId = typeof e.target === 'object' ? e.target.id : e.target;
+          hasInbound.add(tId);
+        }
+        results = nodes.filter(n => !hasInbound.has(n.id) && n.path !== '/')
+          .sort((a, b) => getTrafficSessions(b) - getTrafficSessions(a));
+      } else if (input.type === 'dead_end') {
+        const hasOutbound = new Set();
+        for (const e of contentEdges) {
+          const sId = typeof e.source === 'object' ? e.source.id : e.source;
+          hasOutbound.add(sId);
+        }
+        results = nodes.filter(n => !hasOutbound.has(n.id))
+          .sort((a, b) => b.in_links - a.in_links);
+      } else {
+        results = nodes.filter(n => {
+          const t = getTrafficSessions(n);
+          return t > 100 && n.in_links < 3;
+        }).sort((a, b) => getTrafficSessions(b) - getTrafficSessions(a));
+      }
+      return results.slice(0, limit).map(n => ({
+        path: n.path, title: n.title || '', group: n.group,
+        in_links: n.in_links, out_links: n.out_links,
+        traffic: gaData ? getTrafficSessions(n) : undefined
+      }));
+    }
+    case 'select_node': {
+      const n = nodes.find(nd => nd.path === input.path || nd.path === input.path.toLowerCase());
+      if (!n) return { error: 'Page not found: ' + input.path };
+      onClick(n);
+      zoomToNode(n);
+      return { selected: n.path, title: n.title || '' };
+    }
+    case 'set_view': {
+      const actions = [];
+      if (input.mode) { setMode(input.mode); actions.push('mode=' + input.mode); }
+      if (input.year && gaData) {
+        const idx = gaData.years.indexOf(input.year);
+        if (idx >= 0) {
+          currentYear = input.year;
+          document.getElementById('year-slider').value = idx;
+          document.getElementById('year-label').textContent = input.year;
+          if (currentMode === 'traffic') { computeTrafficScale(); updateNodeAppearance(); updateLegend(); }
+          actions.push('year=' + input.year);
+        }
+      }
+      if (input.depth != null) {
+        depthValue = Math.max(0, Math.min(4, input.depth));
+        document.getElementById('depth-slider').value = depthValue;
+        document.getElementById('depth-value').textContent = depthValue + (depthValue === 1 ? ' hop' : ' hops');
+        if (selectedNode) applySelection();
+        actions.push('depth=' + depthValue);
+      }
+      if (input.show_groups) {
+        visibleGroups = new Set(input.show_groups);
+        document.querySelectorAll('#cat-toggles input[type=checkbox]').forEach(cb => {
+          const g = cb.id.replace('cat-', '');
+          cb.checked = visibleGroups.has(g);
+        });
+        updateNodeAppearance();
+        actions.push('groups=' + input.show_groups.join(','));
+      }
+      if (input.traffic_type) {
+        trafficType = input.traffic_type;
+        document.querySelectorAll('input[name="traffic-type"]').forEach(r => {
+          r.checked = r.value === input.traffic_type;
+        });
+        if (currentMode === 'traffic') { computeTrafficScale(); updateNodeAppearance(); }
+        actions.push('traffic_type=' + input.traffic_type);
+      }
+      return { applied: actions };
+    }
+    case 'clear_selection': {
+      clearSelection();
+      visibleGroups = new Set(Object.keys(WONG));
+      document.querySelectorAll('#cat-toggles input[type=checkbox]').forEach(cb => cb.checked = true);
+      updateNodeAppearance();
+      return { cleared: true };
+    }
+    default:
+      return { error: 'Unknown tool: ' + name };
+  }
+}
+
+// --- System Prompt ---
+function buildSystemPrompt() {
+  const groupCounts = {};
+  for (const n of nodes) groupCounts[n.group] = (groupCounts[n.group] || 0) + 1;
+  const catSummary = Object.entries(groupCounts)
+    .sort((a, b) => b[1] - a[1])
+    .map(([g, c]) => `${GROUP_LABELS[g] || g}: ${c}`)
+    .join(', ');
+  const top5 = [...nodes].sort((a, b) => b.in_links - a.in_links).slice(0, 5)
+    .map(n => `${n.path} (${n.in_links} inbound)`).join(', ');
+  let prompt = `You are a website analyst assistant. You have access to a site link graph and optional Google Analytics traffic data. You can query data and drive the graph viewer to visually highlight findings.
+
+Graph: ${nodes.length} pages, ${contentEdges.length} content edges.
+Categories: ${catSummary}
+Top pages by inbound links: ${top5}`;
+  if (gaData) {
+    prompt += `\nTraffic data available: years ${gaData.years.join(', ')}`;
+    if (gaData.channels) prompt += `\nChannels: ${gaData.channels.join(', ')}`;
+  }
+  prompt += `
+
+Rules:
+- Use select_node to visually highlight pages you discuss.
+- Use query tools before answering quantitative questions — don't guess.
+- Be concise. Use bullet points for lists of pages.
+- When listing pages, include their path.`;
+  return prompt;
+}
+
+// --- Minimal Markdown Renderer ---
+function renderMarkdown(text) {
+  let html = text
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:#56B4E9">$1</a>');
+  const lines = html.split('\n');
+  let out = '', inList = false, listType = '';
+  for (const line of lines) {
+    const ulMatch = line.match(/^(\s*)[-*]\s+(.+)/);
+    const olMatch = line.match(/^(\s*)\d+\.\s+(.+)/);
+    if (ulMatch) {
+      if (!inList || listType !== 'ul') { if (inList) out += `</${listType}>`; out += '<ul>'; inList = true; listType = 'ul'; }
+      out += `<li>${ulMatch[2]}</li>`;
+    } else if (olMatch) {
+      if (!inList || listType !== 'ol') { if (inList) out += `</${listType}>`; out += '<ol>'; inList = true; listType = 'ol'; }
+      out += `<li>${olMatch[2]}</li>`;
+    } else {
+      if (inList) { out += `</${listType}>`; inList = false; }
+      if (line.trim() === '') out += '';
+      else out += `<p>${line}</p>`;
+    }
+  }
+  if (inList) out += `</${listType}>`;
+  return out;
+}
+
+// --- Streaming API Client (OpenAI-compatible via OpenRouter) ---
+let chatMessages = [];
+let chatAbort = null;
+
+async function streamChat() {
+  const key = getApiKey();
+  if (!key) return;
+  const model = getChatModel();
+  const systemPrompt = buildSystemPrompt();
+  let loopCount = 0;
+  const maxLoops = 10;
+
+  while (loopCount < maxLoops) {
+    loopCount++;
+    chatAbort = new AbortController();
+
+    const typingEl = document.createElement('div');
+    typingEl.className = 'typing-indicator';
+    typingEl.textContent = loopCount > 1 ? 'Processing tools...' : 'Thinking...';
+    const messagesDiv = document.getElementById('chat-messages');
+    messagesDiv.appendChild(typingEl);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+    // Build messages array with system message as first entry
+    const apiMessages = [{ role: 'system', content: systemPrompt }, ...chatMessages];
+
+    let response;
+    try {
+      response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + key,
+          'HTTP-Referer': window.location.href,
+          'X-Title': 'CrawlGraph'
+        },
+        body: JSON.stringify({
+          model, max_tokens: 4096,
+          messages: apiMessages, tools: CHAT_TOOLS, stream: true
+        }),
+        signal: chatAbort.signal
+      });
+    } catch (e) {
+      typingEl.remove();
+      if (e.name === 'AbortError') return;
+      appendChatMessage('error', 'Network error: ' + e.message);
+      return;
+    }
+
+    if (!response.ok) {
+      typingEl.remove();
+      const errBody = await response.text().catch(() => '');
+      if (response.status === 401) {
+        appendChatMessage('error', 'Invalid API key. Click the gear icon to update it.');
+      } else {
+        appendChatMessage('error', `API error ${response.status}: ${errBody.slice(0, 200)}`);
+      }
+      return;
+    }
+
+    // Parse OpenAI-compatible SSE stream
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let currentTextEl = null;
+    let currentText = '';
+    let toolCalls = {};  // index -> {id, name, arguments}
+    let finishReason = null;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const data = line.slice(6).trim();
+          if (data === '[DONE]') continue;
+          let chunk;
+          try { chunk = JSON.parse(data); } catch { continue; }
+
+          const choice = chunk.choices && chunk.choices[0];
+          if (!choice) continue;
+          const delta = choice.delta || {};
+
+          // Text content
+          if (delta.content) {
+            if (!currentTextEl) {
+              typingEl.remove();
+              currentTextEl = document.createElement('div');
+              currentTextEl.className = 'msg assistant';
+              messagesDiv.appendChild(currentTextEl);
+            }
+            currentText += delta.content;
+            currentTextEl.innerHTML = renderMarkdown(currentText);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+          }
+
+          // Tool calls
+          if (delta.tool_calls) {
+            for (const tc of delta.tool_calls) {
+              const idx = tc.index;
+              if (!toolCalls[idx]) toolCalls[idx] = { id: '', name: '', arguments: '' };
+              if (tc.id) toolCalls[idx].id = tc.id;
+              if (tc.function) {
+                if (tc.function.name) toolCalls[idx].name = tc.function.name;
+                if (tc.function.arguments) toolCalls[idx].arguments += tc.function.arguments;
+              }
+            }
+          }
+
+          if (choice.finish_reason) finishReason = choice.finish_reason;
+        }
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') { typingEl.remove(); return; }
+      throw e;
+    }
+
+    typingEl.remove();
+
+    // Build assistant message for conversation history
+    const toolCallList = Object.values(toolCalls);
+    const assistantMsg = { role: 'assistant' };
+    if (currentText) assistantMsg.content = currentText;
+    if (toolCallList.length > 0) {
+      assistantMsg.tool_calls = toolCallList.map(tc => ({
+        id: tc.id, type: 'function',
+        function: { name: tc.name, arguments: tc.arguments }
+      }));
+    }
+    chatMessages.push(assistantMsg);
+
+    // If tool_calls finish reason, execute tools and loop
+    if (finishReason === 'tool_calls' && toolCallList.length > 0) {
+      for (const tc of toolCallList) {
+        let parsedArgs = {};
+        try { parsedArgs = JSON.parse(tc.arguments || '{}'); } catch {}
+        const result = executeTool(tc.name, parsedArgs);
+        const resultStr = JSON.stringify(result);
+        // Show tool chip in UI
+        const chip = document.createElement('div');
+        chip.className = 'tool-chip';
+        const shortResult = Array.isArray(result) ? `${result.length} results` : (result.error ? 'error' : 'done');
+        chip.innerHTML = `&#x2699; ${tc.name} → ${shortResult}<div class="tool-detail">${escapeHtml(resultStr.slice(0, 800))}</div>`;
+        chip.addEventListener('click', () => chip.classList.toggle('expanded'));
+        messagesDiv.appendChild(chip);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        // Add tool result to conversation
+        chatMessages.push({ role: 'tool', tool_call_id: tc.id, content: resultStr });
+      }
+      continue; // Loop for next API call
+    }
+
+    break;
+  }
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// --- Chat UI ---
+function appendChatMessage(type, text) {
+  const messagesDiv = document.getElementById('chat-messages');
+  const el = document.createElement('div');
+  el.className = 'msg ' + type;
+  if (type === 'assistant') {
+    el.innerHTML = renderMarkdown(text);
+  } else {
+    el.textContent = text;
+  }
+  messagesDiv.appendChild(el);
+  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+}
+
+function sendMessage() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text || !getApiKey()) return;
+  input.value = '';
+  input.style.height = 'auto';
+  appendChatMessage('user', text);
+  chatMessages.push({ role: 'user', content: text });
+  streamChat();
+}
+
+function clearChat() {
+  chatMessages = [];
+  document.getElementById('chat-messages').innerHTML = '';
+  appendChatMessage('system-msg', 'Conversation cleared');
+}
+
+// --- Init Chat ---
+function initChat() {
+  updateKeyStatus();
+
+  const savedModel = getChatModel();
+  document.getElementById('chat-model').value = savedModel;
+
+  document.getElementById('chat-toggle').addEventListener('click', () => {
+    const panel = document.getElementById('chat-panel');
+    const isOpen = panel.classList.toggle('open');
+    document.body.classList.toggle('chat-open', isOpen);
+    document.getElementById('chat-toggle').classList.toggle('active', isOpen);
+    onResize();
+    if (isOpen && !getApiKey()) {
+      appendChatMessage('system-msg', 'Enter your OpenRouter API key via the gear icon to start chatting.');
+    }
+  });
+
+  document.getElementById('chat-send').addEventListener('click', sendMessage);
+  const chatInput = document.getElementById('chat-input');
+  chatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+  chatInput.addEventListener('input', () => {
+    chatInput.style.height = 'auto';
+    chatInput.style.height = Math.min(chatInput.scrollHeight, 120) + 'px';
+  });
+
+  document.getElementById('chat-model').addEventListener('change', (e) => {
+    localStorage.setItem('crawlgraph_chat_model', e.target.value);
+  });
+
+  document.getElementById('chat-clear-btn').addEventListener('click', clearChat);
+
+  const overlay = document.getElementById('key-modal-overlay');
+  document.getElementById('chat-settings-btn').addEventListener('click', () => {
+    document.getElementById('key-input').value = getApiKey();
+    document.getElementById('key-error').style.display = 'none';
+    overlay.classList.add('visible');
+  });
+  document.getElementById('key-cancel-btn').addEventListener('click', () => overlay.classList.remove('visible'));
+  document.getElementById('key-save-btn').addEventListener('click', () => {
+    const val = document.getElementById('key-input').value.trim();
+    if (val && !val.startsWith('sk-or-')) {
+      document.getElementById('key-error').textContent = 'Key must start with sk-or-';
+      document.getElementById('key-error').style.display = 'block';
+      return;
+    }
+    setApiKey(val);
+    overlay.classList.remove('visible');
+  });
+  document.getElementById('key-clear-btn').addEventListener('click', () => {
+    clearApiKey();
+    document.getElementById('key-input').value = '';
+    overlay.classList.remove('visible');
+  });
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('visible'); });
 }
 
 init();
