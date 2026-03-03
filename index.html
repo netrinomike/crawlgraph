@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrawlGraph</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #0a0e14; color: #ddd; overflow: hidden; height: 100vh;
+}
+
+/* ---- Loading ---- */
+#loading {
+  position: fixed; inset: 0; z-index: 9999;
+  background: #0a0e14; display: flex; align-items: center; justify-content: center;
+  flex-direction: column; gap: 16px;
+}
+#loading.hidden { display: none; }
+.spinner {
+  width: 40px; height: 40px; border: 3px solid rgba(255,255,255,0.1);
+  border-top-color: #56B4E9; border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+#loading span { font-size: 13px; color: rgba(255,255,255,0.5); }
+
+/* ---- Top Bar ---- */
+#top-bar {
+  position: fixed; top: 0; left: 0; right: 0; height: 48px; z-index: 100;
+  background: linear-gradient(135deg, #1a1d23 0%, #0d0f13 100%); border-bottom: 1px solid rgba(255,255,255,0.1);
+  display: flex; align-items: center; padding: 0 16px; gap: 14px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.5);
+}
+.logo { font-weight: 700; font-size: 14px; color: #fff; white-space: nowrap; letter-spacing: 0.5px; }
+.divider { width: 1px; height: 24px; background: rgba(255,255,255,0.3); flex-shrink: 0; }
+.mode-btns { display: flex; gap: 2px; flex-shrink: 0; }
+.mode-btn {
+  padding: 5px 14px; border: 1px solid rgba(255,255,255,0.3); background: transparent;
+  color: rgba(255,255,255,0.7); font-size: 12px; cursor: pointer; border-radius: 4px;
+  transition: all 0.15s;
+}
+.mode-btn:first-child { border-radius: 4px 0 0 4px; }
+.mode-btn:last-child { border-radius: 0 4px 4px 0; }
+.mode-btn.active { background: rgba(255,255,255,0.2); color: #fff; font-weight: 600; }
+#node-info {
+  display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0;
+}
+.field { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.field .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: rgba(255,255,255,0.5); }
+.field .value { font-size: 13px; font-weight: 600; color: #fff; }
+.field.url-field { flex: 1; min-width: 0; }
+.field.url-field .value {
+  overflow: hidden; text-overflow: ellipsis; font-weight: 400;
+  font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px;
+}
+.field.url-field .value a { color: #fff; text-decoration: none; }
+.field.url-field .value a:hover { text-decoration: underline; }
+.badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 26px; height: 22px; padding: 0 6px; border-radius: 11px;
+  font-size: 11px; font-weight: 700;
+}
+.badge.in { background: rgba(0,158,115,0.3); color: #00e6a0; }
+.badge.out { background: rgba(230,159,0,0.3); color: #ffb940; }
+
+/* ---- Sidebar ---- */
+#sidebar {
+  position: fixed; top: 48px; left: 0; width: 280px; height: calc(100vh - 48px);
+  background: #111318; border-right: 1px solid rgba(255,255,255,0.08);
+  display: flex; flex-direction: column; z-index: 90; overflow: hidden;
+}
+.sidebar-section {
+  padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+.sidebar-section h4 {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px;
+  color: rgba(255,255,255,0.35); margin-bottom: 6px;
+}
+#search-input {
+  width: 100%; padding: 6px 10px; background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1); border-radius: 5px;
+  color: #ddd; font-size: 12px; outline: none;
+}
+#search-input:focus { border-color: rgba(86,180,233,0.5); }
+#search-input::placeholder { color: rgba(255,255,255,0.25); }
+
+/* Tree */
+#tree-container { flex: 1; overflow-y: auto; padding: 4px 0; }
+#tree-container::-webkit-scrollbar { width: 6px; }
+#tree-container::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+#tree-container ul { list-style: none; padding-left: 14px; }
+#tree-container > ul { padding-left: 6px; }
+.tree-row {
+  display: flex; align-items: center; gap: 3px; padding: 1px 6px;
+  cursor: pointer; border-radius: 3px; font-size: 11px; line-height: 1.6;
+}
+.tree-row:hover { background: rgba(255,255,255,0.06); }
+.tree-row.selected { background: rgba(86,180,233,0.2); }
+.tree-toggle {
+  width: 14px; text-align: center; font-size: 9px; color: rgba(255,255,255,0.4);
+  flex-shrink: 0; user-select: none;
+}
+.tree-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+}
+.tree-name {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: rgba(255,255,255,0.75);
+}
+.tree-count {
+  font-size: 9px; color: rgba(255,255,255,0.25); margin-left: auto; flex-shrink: 0;
+}
+.tree-row.search-match .tree-name { color: #56B4E9; font-weight: 600; }
+.tree-row.dimmed { opacity: 0.3; }
+
+/* Depth slider */
+#depth-section input[type=range] { width: 100%; margin: 4px 0; accent-color: #56B4E9; }
+#depth-value { font-size: 12px; color: rgba(255,255,255,0.6); }
+
+/* Category toggles */
+.cat-row { display: flex; align-items: center; gap: 6px; font-size: 11px; margin-bottom: 2px; }
+.cat-row input { accent-color: #56B4E9; }
+.cat-row .cat-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.cat-row label { color: rgba(255,255,255,0.65); cursor: pointer; }
+.cat-row .cat-count { margin-left: auto; font-size: 9px; color: rgba(255,255,255,0.25); }
+
+/* GA controls */
+#ga-controls { display: none; }
+#ga-controls.visible { display: block; }
+#ga-controls input[type=range] { width: 100%; margin: 4px 0; accent-color: #56B4E9; }
+#ga-controls .radio-group { display: flex; gap: 12px; margin-top: 4px; }
+#ga-controls .radio-group label { font-size: 11px; color: rgba(255,255,255,0.6); cursor: pointer; display: flex; align-items: center; gap: 4px; }
+#ga-controls .radio-group input { accent-color: #56B4E9; }
+.year-label { font-size: 12px; color: rgba(255,255,255,0.6); }
+
+/* ---- Graph Area ---- */
+#graph-container {
+  position: fixed; top: 48px; left: 280px; right: 0; bottom: 0;
+}
+#edge-canvas, #node-svg {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+}
+#node-svg { cursor: grab; }
+#node-svg:active { cursor: grabbing; }
+circle.node { cursor: pointer; transition: opacity 0.2s; }
+
+/* ---- Legend ---- */
+#legend {
+  position: fixed; bottom: 12px; right: 12px; z-index: 100;
+  background: rgba(17,19,24,0.92); border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 7px; padding: 10px 14px; backdrop-filter: blur(8px);
+  max-width: 200px;
+}
+#legend h4 {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;
+  color: rgba(255,255,255,0.35); margin-bottom: 6px;
+}
+.legend-item { display: flex; align-items: center; gap: 7px; font-size: 11px; margin-bottom: 2px; color: rgba(255,255,255,0.65); }
+.legend-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.legend-sep { border-top: 1px solid rgba(255,255,255,0.08); margin: 6px 0; }
+.size-row { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.size-circle { border-radius: 50%; background: rgba(255,255,255,0.25); flex-shrink: 0; }
+.size-label { font-size: 10px; color: rgba(255,255,255,0.4); }
+/* Traffic legend gradient */
+.gradient-bar { height: 10px; border-radius: 3px; margin: 4px 0; }
+.gradient-labels { display: flex; justify-content: space-between; font-size: 9px; color: rgba(255,255,255,0.4); }
+
+/* ---- Stats ---- */
+#stats {
+  position: fixed; top: 58px; right: 12px; z-index: 100;
+  background: rgba(17,19,24,0.92); border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 7px; padding: 10px 14px; backdrop-filter: blur(8px);
+  font-size: 11px; line-height: 1.6;
+}
+#stats .sl { color: rgba(255,255,255,0.45); }
+
+/* ---- Tooltip ---- */
+#tooltip {
+  position: fixed; z-index: 200; pointer-events: none;
+  background: rgba(17,19,24,0.95); border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 6px; padding: 10px 14px; backdrop-filter: blur(8px);
+  max-width: 360px; display: none; font-size: 12px;
+}
+#tooltip.visible { display: block; }
+.tt-title { font-weight: 600; color: #fff; margin-bottom: 2px; }
+.tt-path { font-family: 'SF Mono', monospace; font-size: 11px; color: rgba(255,255,255,0.5); margin-bottom: 6px; word-break: break-all; }
+.tt-row { display: flex; justify-content: space-between; gap: 16px; color: rgba(255,255,255,0.7); }
+.tt-row .tt-val { font-weight: 600; color: #fff; }
+.tt-channels { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.08); }
+.tt-channels h5 { font-size: 10px; text-transform: uppercase; color: rgba(255,255,255,0.35); margin-bottom: 3px; }
+.tt-ch-row { display: flex; justify-content: space-between; font-size: 11px; color: rgba(255,255,255,0.6); }
+.tt-ch-row .tt-val { color: rgba(255,255,255,0.85); }
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="spinner"></div><span>Loading graph data...</span></div>
+
+<!-- Top Bar -->
+<div id="top-bar">
+  <span class="logo">CRAWLGRAPH</span>
+  <div class="divider"></div>
+  <div class="mode-btns">
+    <button class="mode-btn active" data-mode="structure">Structure</button>
+    <button class="mode-btn" data-mode="traffic">Traffic</button>
+  </div>
+  <div class="divider"></div>
+  <div id="node-info">
+    <div class="field url-field"><span class="label">URL</span><span class="value" id="info-url">—</span></div>
+    <div class="field"><span class="label">In</span><span class="badge in" id="info-in">—</span></div>
+    <div class="field"><span class="label">Out</span><span class="badge out" id="info-out">—</span></div>
+  </div>
+</div>
+
+<!-- Sidebar -->
+<div id="sidebar">
+  <div class="sidebar-section">
+    <input type="text" id="search-input" placeholder="Search pages...">
+  </div>
+  <div class="sidebar-section" id="depth-section">
+    <h4>Neighborhood depth</h4>
+    <input type="range" id="depth-slider" min="0" max="4" value="1">
+    <span id="depth-value">1 hop</span>
+  </div>
+  <div class="sidebar-section" id="cat-section">
+    <h4>Categories</h4>
+    <div id="cat-toggles"></div>
+  </div>
+  <div class="sidebar-section" id="ga-controls">
+    <h4>Traffic overlay</h4>
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span class="year-label" id="year-label">2024</span>
+    </div>
+    <input type="range" id="year-slider" min="0" max="4" value="2">
+    <div class="radio-group">
+      <label><input type="radio" name="traffic-type" value="all" checked> All traffic</label>
+      <label><input type="radio" name="traffic-type" value="landing"> Landing only</label>
+    </div>
+  </div>
+  <div id="tree-container"></div>
+</div>
+
+<!-- Graph -->
+<div id="graph-container">
+  <canvas id="edge-canvas"></canvas>
+  <svg id="node-svg"><g id="node-group"></g></svg>
+</div>
+
+<!-- Stats -->
+<div id="stats"></div>
+
+<!-- Legend -->
+<div id="legend"></div>
+
+<!-- Tooltip -->
+<div id="tooltip">
+  <div class="tt-title"></div>
+  <div class="tt-path"></div>
+  <div class="tt-stats"></div>
+  <div class="tt-channels"></div>
+</div>
+
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script>
+// ============================================================
+// CONFIGURATION
+// ============================================================
+const WONG = {
+  blog:    '#0072B2',
+  docs:    '#E69F00',
+  about:   '#009E73',
+  product: '#D55E00',
+  api:     '#56B4E9',
+  support: '#CC79A7',
+  news:    '#F0E442',
+  legal:   '#888888',
+  other:   '#999999',
+};
+const GROUP_LABELS = {
+  blog: 'Blog', docs: 'Docs / Guides', about: 'About / People',
+  product: 'Product', api: 'API / Reference', support: 'Support / Help',
+  news: 'News / Press', legal: 'Legal', other: 'Other',
+};
+const GROUP_ANGLES = {
+  other: 0, product: 0.7, about: 1.4, blog: 2.1,
+  docs: 2.8, api: 3.5, support: 4.2, news: 4.9, legal: 5.6,
+};
+const HUB_COUNT = 50;
+
+// ============================================================
+// STATE
+// ============================================================
+let nodes = [], contentEdges = [];
+let zoomBehavior = null;
+let contentAdj = new Map();
+let hubSet = new Set();
+let selectedNode = null, hoveredNode = null;
+let currentMode = 'structure';
+let depthValue = 1;
+let currentYear = '2024';
+let trafficType = 'all';
+let gaData = null;
+let simulation = null;
+let currentTransform = d3.zoomIdentity;
+let visibleGroups = new Set(Object.keys(WONG));
+let treeNodeMap = new Map(); // nodeId -> tree DOM element
+
+// DOM refs
+const canvas = document.getElementById('edge-canvas');
+const ctx = canvas.getContext('2d');
+const svg = d3.select('#node-svg');
+const gNodes = d3.select('#node-group');
+const tooltip = document.getElementById('tooltip');
+const container = document.getElementById('graph-container');
+
+// ============================================================
+// DATA LOADING & PROCESSING
+// ============================================================
+async function loadData() {
+  const graphResp = await fetch('graph.json');
+  const graph = await graphResp.json();
+
+  // Try loading GA data (optional)
+  try {
+    const gaResp = await fetch('traffic.json');
+    if (gaResp.ok) gaData = await gaResp.json();
+  } catch(e) { /* Traffic mode will degrade gracefully */ }
+
+  // --- Deduplicate nodes by lowercase path ---
+  const pathMap = new Map(); // lowercase path -> best node
+  for (const n of graph.nodes) {
+    const lp = n.path.toLowerCase();
+    const existing = pathMap.get(lp);
+    if (!existing || n.in_links > existing.in_links) {
+      pathMap.set(lp, n);
+    }
+  }
+  // Build ID remap: old id -> kept node id
+  const idRemap = new Map();
+  const pathToId = new Map();
+  for (const n of graph.nodes) {
+    const lp = n.path.toLowerCase();
+    const kept = pathMap.get(lp);
+    idRemap.set(n.id, kept.id);
+    pathToId.set(lp, kept.id);
+  }
+  nodes = Array.from(pathMap.values());
+  // Normalize paths
+  for (const n of nodes) n.path = n.path.toLowerCase();
+
+  // --- Remap and deduplicate links ---
+  const edgeSet = new Set();
+  const rawEdges = [];
+  for (const l of graph.links) {
+    const s = idRemap.get(typeof l.source === 'object' ? l.source.id : l.source);
+    const t = idRemap.get(typeof l.target === 'object' ? l.target.id : l.target);
+    if (s === undefined || t === undefined || s === t) continue;
+    const key = s + ':' + t;
+    if (edgeSet.has(key)) continue;
+    edgeSet.add(key);
+    rawEdges.push({source: s, target: t});
+  }
+
+  // --- Recompute degrees ---
+  const inDeg = new Map(), outDeg = new Map();
+  for (const e of rawEdges) {
+    inDeg.set(e.target, (inDeg.get(e.target) || 0) + 1);
+    outDeg.set(e.source, (outDeg.get(e.source) || 0) + 1);
+  }
+  for (const n of nodes) {
+    n.in_links = inDeg.get(n.id) || 0;
+    n.out_links = outDeg.get(n.id) || 0;
+  }
+
+  // --- Hub detection (top N by in_links) ---
+  const sorted = [...nodes].sort((a, b) => b.in_links - a.in_links);
+  hubSet = new Set(sorted.slice(0, HUB_COUNT).map(n => n.id));
+
+  // --- Edge classification ---
+  const nodeById = new Map(nodes.map(n => [n.id, n]));
+  contentEdges = [];
+  for (const e of rawEdges) {
+    e.sourceNode = nodeById.get(e.source);
+    e.targetNode = nodeById.get(e.target);
+    if (!hubSet.has(e.source) && !hubSet.has(e.target)) {
+      contentEdges.push(e);
+    }
+  }
+
+  // --- Content adjacency list ---
+  for (const e of contentEdges) {
+    if (!contentAdj.has(e.source)) contentAdj.set(e.source, []);
+    if (!contentAdj.has(e.target)) contentAdj.set(e.target, []);
+    contentAdj.get(e.source).push({other: e.targetNode, outgoing: true, edge: e});
+    contentAdj.get(e.target).push({other: e.sourceNode, outgoing: false, edge: e});
+  }
+
+  // Setup GA year slider
+  if (gaData) {
+    const years = gaData.years;
+    const slider = document.getElementById('year-slider');
+    slider.min = 0;
+    slider.max = years.length - 1;
+    // Default to latest full year or last available
+    const defaultIdx = Math.max(0, years.length - 2);
+    slider.value = defaultIdx;
+    currentYear = years[defaultIdx];
+    document.getElementById('year-label').textContent = currentYear;
+  }
+
+  return {nodes, contentEdges, rawEdges, nodeById};
+}
+
+// ============================================================
+// FORCE SIMULATION
+// ============================================================
+function createSimulation(nodes, contentEdges, width, height) {
+  // Seed initial positions
+  for (const n of nodes) {
+    const angle = (GROUP_ANGLES[n.group] || 0) + (Math.random() - 0.5) * 0.5;
+    const depth = n.path.split('/').filter(Boolean).length;
+    const r = 80 + depth * 60 + Math.random() * 40;
+    n.x = width / 2 + Math.cos(angle) * r;
+    n.y = height / 2 + Math.sin(angle) * r;
+  }
+  // Pin homepage at center
+  const home = nodes.find(n => n.path === '/');
+  if (home) { home.fx = width / 2; home.fy = height / 2; }
+
+  // Custom cluster force
+  function forceCluster(strength) {
+    let ns;
+    function force(alpha) {
+      const cx = {}, cy = {}, cc = {};
+      for (const n of ns) {
+        const g = n.group;
+        cx[g] = (cx[g] || 0) + n.x;
+        cy[g] = (cy[g] || 0) + n.y;
+        cc[g] = (cc[g] || 0) + 1;
+      }
+      for (const g in cx) { cx[g] /= cc[g]; cy[g] /= cc[g]; }
+      for (const n of ns) {
+        n.vx += (cx[n.group] - n.x) * strength * alpha;
+        n.vy += (cy[n.group] - n.y) * strength * alpha;
+      }
+    }
+    force.initialize = (_) => { ns = _; };
+    return force;
+  }
+
+  const sim = d3.forceSimulation(nodes)
+    .force('link', d3.forceLink(contentEdges)
+      .id(d => d.id)
+      .distance(80)
+      .strength(0.04))
+    .force('charge', d3.forceManyBody().strength(-18).distanceMax(250))
+    .force('center', d3.forceCenter(width / 2, height / 2))
+    .force('collide', d3.forceCollide().radius(d => getRadius(d) + 1.5))
+    .force('cluster', forceCluster(0.12))
+    .alphaDecay(0.02)
+    .velocityDecay(0.4);
+
+  return sim;
+}
+
+// ============================================================
+// SIZING & COLORING
+// ============================================================
+function getRadius(d) {
+  if (currentMode === 'traffic') return getTrafficRadius(d);
+  if (d.path === '/') return 20;
+  if (hubSet.has(d.id)) return 12;
+  if (d.in_links > 50) return 8;
+  if (d.in_links > 10) return 5;
+  return 3;
+}
+
+function getColor(d) {
+  if (currentMode === 'traffic') return getTrafficColor(d);
+  return WONG[d.group] || '#999';
+}
+
+function getTrafficSessions(d) {
+  if (!gaData) return 0;
+  const pg = gaData.pages[d.path];
+  if (!pg) return 0;
+  if (trafficType === 'landing') {
+    const ldata = pg.landing && pg.landing[currentYear];
+    if (!ldata) return 0;
+    return Object.values(ldata).reduce((s, ch) => s + ch.sessions, 0);
+  }
+  const ydata = pg.yearly && pg.yearly[currentYear];
+  return ydata ? ydata.sessions : 0;
+}
+
+let maxTrafficLog = 1;
+function computeTrafficScale() {
+  let max = 1;
+  for (const n of nodes) {
+    const s = getTrafficSessions(n);
+    if (s > 0) max = Math.max(max, Math.log10(s + 1));
+  }
+  maxTrafficLog = max;
+}
+
+function getTrafficRadius(d) {
+  const s = getTrafficSessions(d);
+  if (s === 0) return 2;
+  const logS = Math.log10(s + 1);
+  return 3 + (logS / maxTrafficLog) * 17;
+}
+
+function getTrafficColor(d) {
+  const s = getTrafficSessions(d);
+  if (s === 0) return '#444';
+  const logS = Math.log10(s + 1);
+  const t = Math.min(logS / maxTrafficLog, 1);
+  return d3.interpolateRgb('#0072B2', '#E69F00')(t);
+}
+
+// ============================================================
+// CANVAS EDGE RENDERING
+// ============================================================
+function resizeCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = container.clientWidth;
+  const h = container.clientHeight;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+}
+
+function clearCanvas() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+function drawEdges(edgesToDraw, transform) {
+  clearCanvas();
+  if (!edgesToDraw || edgesToDraw.length === 0) return;
+  const dpr = window.devicePixelRatio || 1;
+  // Combined DPR + zoom transform in one step
+  ctx.setTransform(
+    dpr * transform.k, 0, 0, dpr * transform.k,
+    dpr * transform.x, dpr * transform.y
+  );
+  const lw = 0.6 / transform.k;
+  for (const e of edgesToDraw) {
+    const edge = e.edge;
+    const s = typeof edge.source === 'object' ? edge.source : edge.sourceNode;
+    const t = typeof edge.target === 'object' ? edge.target : edge.targetNode;
+    if (!s || !t || s.x == null || t.x == null) continue;
+    ctx.strokeStyle = e.outgoing ? 'rgba(230,159,0,0.35)' : 'rgba(0,158,115,0.35)';
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.moveTo(s.x, s.y);
+    ctx.lineTo(t.x, t.y);
+    ctx.stroke();
+  }
+}
+
+// ============================================================
+// SVG NODE RENDERING
+// ============================================================
+let nodeElements;
+
+function renderNodes() {
+  nodeElements = gNodes.selectAll('circle.node')
+    .data(nodes, d => d.id)
+    .join('circle')
+    .attr('class', 'node')
+    .attr('r', d => getRadius(d))
+    .attr('fill', d => getColor(d))
+    .attr('stroke', 'rgba(255,255,255,0.2)')
+    .attr('stroke-width', 0.5)
+    .on('mouseenter', (ev, d) => onHover(d, ev))
+    .on('mouseleave', () => onHoverOut())
+    .on('click', (ev, d) => { ev.stopPropagation(); onClick(d); });
+}
+
+function updateNodeAppearance() {
+  if (!nodeElements) return;
+  nodeElements
+    .attr('r', d => getRadius(d))
+    .attr('fill', d => getColor(d))
+    .attr('display', d => visibleGroups.has(d.group) ? null : 'none');
+}
+
+// ============================================================
+// BFS NEIGHBORHOOD
+// ============================================================
+function bfs(startId, maxDepth) {
+  const visited = new Set([startId]);
+  let frontier = [startId];
+  for (let d = 0; d < maxDepth; d++) {
+    const next = [];
+    for (const nid of frontier) {
+      const adj = contentAdj.get(nid) || [];
+      for (const a of adj) {
+        if (!visited.has(a.other.id)) {
+          visited.add(a.other.id);
+          next.push(a.other.id);
+        }
+      }
+    }
+    frontier = next;
+    if (frontier.length === 0) break;
+  }
+  return visited;
+}
+
+function collectNeighborhoodEdges(neighborhood) {
+  const edges = [];
+  for (const e of contentEdges) {
+    // After D3 forceLink, source/target are node objects
+    const sId = typeof e.source === 'object' ? e.source.id : e.source;
+    const tId = typeof e.target === 'object' ? e.target.id : e.target;
+    if (neighborhood.has(sId) && neighborhood.has(tId)) {
+      edges.push({edge: e, outgoing: true});
+    }
+  }
+  return edges;
+}
+
+// ============================================================
+// INTERACTIONS
+// ============================================================
+function onHover(d, ev) {
+  hoveredNode = d;
+  showTooltip(d, ev);
+  updateInfoBar(d);
+  if (!selectedNode) {
+    // Show this node's content edges
+    const adj = contentAdj.get(d.id) || [];
+    drawEdges(adj, currentTransform);
+  }
+}
+
+function onHoverOut() {
+  hoveredNode = null;
+  hideTooltip();
+  if (!selectedNode) {
+    clearCanvas();
+    clearInfoBar();
+  }
+}
+
+function onClick(d) {
+  if (selectedNode === d) {
+    // Deselect
+    selectedNode = null;
+    clearSelection();
+    return;
+  }
+  selectedNode = d;
+  applySelection();
+  highlightTreeNode(d);
+}
+
+function clearSelection() {
+  selectedNode = null;
+  if (nodeElements) nodeElements.attr('opacity', 1);
+  clearCanvas();
+  clearInfoBar();
+  // Clear tree selection
+  document.querySelectorAll('.tree-row.selected').forEach(el => el.classList.remove('selected'));
+}
+
+function applySelection() {
+  if (!selectedNode) return;
+  updateInfoBar(selectedNode);
+  const neighborhood = bfs(selectedNode.id, depthValue);
+  // Dim nodes outside neighborhood
+  nodeElements.attr('opacity', d => {
+    if (!visibleGroups.has(d.group)) return 0;
+    return neighborhood.has(d.id) ? 1 : 0.08;
+  });
+  // Draw neighborhood edges
+  const edges = collectNeighborhoodEdges(neighborhood);
+  drawEdges(edges, currentTransform);
+}
+
+function updateInfoBar(d) {
+  document.getElementById('info-url').innerHTML =
+    `<a href="${d.url}" target="_blank">${d.path}</a>`;
+  document.getElementById('info-in').textContent = d.in_links;
+  document.getElementById('info-out').textContent = d.out_links;
+}
+
+function clearInfoBar() {
+  document.getElementById('info-url').textContent = '—';
+  document.getElementById('info-in').textContent = '—';
+  document.getElementById('info-out').textContent = '—';
+}
+
+// ============================================================
+// TOOLTIP
+// ============================================================
+function showTooltip(d, ev) {
+  const tt = tooltip;
+  tt.querySelector('.tt-title').textContent = d.title || '(untitled)';
+  tt.querySelector('.tt-path').textContent = d.path;
+
+  let statsHtml = '';
+  if (currentMode === 'structure') {
+    statsHtml = `
+      <div class="tt-row"><span>Inbound links</span><span class="tt-val">${d.in_links}</span></div>
+      <div class="tt-row"><span>Outbound links</span><span class="tt-val">${d.out_links}</span></div>
+      <div class="tt-row"><span>Group</span><span class="tt-val">${GROUP_LABELS[d.group] || d.group}</span></div>`;
+  } else {
+    const sessions = getTrafficSessions(d);
+    const pg = gaData && gaData.pages[d.path];
+    const ydata = pg && pg.yearly && pg.yearly[currentYear];
+    statsHtml = `
+      <div class="tt-row"><span>Sessions (${currentYear})</span><span class="tt-val">${sessions.toLocaleString()}</span></div>`;
+    if (ydata) {
+      statsHtml += `<div class="tt-row"><span>Pageviews</span><span class="tt-val">${ydata.pageviews.toLocaleString()}</span></div>`;
+      statsHtml += `<div class="tt-row"><span>Users</span><span class="tt-val">${ydata.users.toLocaleString()}</span></div>`;
+    }
+  }
+  tt.querySelector('.tt-stats').innerHTML = statsHtml;
+
+  // Channel breakdown (Traffic mode)
+  const chDiv = tt.querySelector('.tt-channels');
+  if (currentMode === 'traffic' && gaData) {
+    const pg = gaData.pages[d.path];
+    const ldata = pg && pg.landing && pg.landing[currentYear];
+    if (ldata) {
+      const channels = Object.entries(ldata)
+        .map(([ch, v]) => ({ch, sessions: v.sessions}))
+        .sort((a, b) => b.sessions - a.sessions);
+      let html = '<h5>Landing by channel</h5>';
+      for (const c of channels.slice(0, 6)) {
+        html += `<div class="tt-ch-row"><span>${c.ch}</span><span class="tt-val">${c.sessions.toLocaleString()}</span></div>`;
+      }
+      chDiv.innerHTML = html;
+      chDiv.style.display = 'block';
+    } else {
+      chDiv.style.display = 'none';
+    }
+  } else {
+    chDiv.style.display = 'none';
+  }
+
+  tt.classList.add('visible');
+  // Position near cursor
+  const x = Math.min(ev.clientX + 14, window.innerWidth - 380);
+  const y = Math.min(ev.clientY + 14, window.innerHeight - 200);
+  tt.style.left = x + 'px';
+  tt.style.top = y + 'px';
+}
+
+function hideTooltip() {
+  tooltip.classList.remove('visible');
+}
+
+// ============================================================
+// SIDEBAR: TREE
+// ============================================================
+function buildTree() {
+  const root = {name: '/', fullPath: '/', children: new Map(), graphNode: null, count: 0};
+  // Find root node
+  root.graphNode = nodes.find(n => n.path === '/') || null;
+
+  for (const n of nodes) {
+    if (n.path === '/') continue;
+    const parts = n.path.split('/').filter(Boolean);
+    let current = root;
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      if (!current.children.has(part)) {
+        current.children.set(part, {
+          name: part, fullPath: '/' + parts.slice(0, i + 1).join('/'),
+          children: new Map(), graphNode: null, count: 0
+        });
+      }
+      current = current.children.get(part);
+    }
+    current.graphNode = n;
+  }
+
+  // Compute counts
+  function countNodes(tn) {
+    let c = tn.graphNode ? 1 : 0;
+    for (const child of tn.children.values()) c += countNodes(child);
+    tn.count = c;
+    return c;
+  }
+  countNodes(root);
+
+  return root;
+}
+
+function renderTree(treeNode, depth, parentUl) {
+  const sortedChildren = [...treeNode.children.values()]
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  for (const child of sortedChildren) {
+    const li = document.createElement('li');
+    const row = document.createElement('div');
+    row.className = 'tree-row';
+    const hasChildren = child.children.size > 0;
+    const expanded = depth < 1; // Top 2 levels expanded
+
+    // Toggle
+    const toggle = document.createElement('span');
+    toggle.className = 'tree-toggle';
+    toggle.textContent = hasChildren ? (expanded ? '\u25BE' : '\u25B8') : ' ';
+    row.appendChild(toggle);
+
+    // Color dot
+    const dot = document.createElement('span');
+    dot.className = 'tree-dot';
+    const gn = child.graphNode;
+    dot.style.background = gn ? (WONG[gn.group] || '#999') : 'rgba(255,255,255,0.15)';
+    row.appendChild(dot);
+
+    // Name
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'tree-name';
+    nameSpan.textContent = child.name;
+    nameSpan.title = gn ? (gn.title + ' — ' + child.fullPath) : child.fullPath;
+    row.appendChild(nameSpan);
+
+    // Count
+    if (hasChildren) {
+      const countSpan = document.createElement('span');
+      countSpan.className = 'tree-count';
+      countSpan.textContent = child.count;
+      row.appendChild(countSpan);
+    }
+
+    li.appendChild(row);
+
+    // Child UL
+    let childUl = null;
+    if (hasChildren) {
+      childUl = document.createElement('ul');
+      childUl.style.display = expanded ? 'block' : 'none';
+      renderTree(child, depth + 1, childUl);
+      li.appendChild(childUl);
+    }
+
+    // Store reference for graph→tree sync
+    if (gn) {
+      treeNodeMap.set(gn.id, row);
+      row.dataset.nodeId = gn.id;
+    }
+
+    // Click handlers
+    row.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (gn) {
+        onClick(gn);
+        zoomToNode(gn);
+      }
+      if (hasChildren && childUl) {
+        const showing = childUl.style.display !== 'none';
+        childUl.style.display = showing ? 'none' : 'block';
+        toggle.textContent = showing ? '\u25B8' : '\u25BE';
+      }
+    });
+
+    parentUl.appendChild(li);
+  }
+}
+
+function highlightTreeNode(d) {
+  document.querySelectorAll('.tree-row.selected').forEach(el => el.classList.remove('selected'));
+  const row = treeNodeMap.get(d.id);
+  if (!row) return;
+  row.classList.add('selected');
+  // Expand ancestors
+  let parent = row.closest('ul');
+  while (parent && parent.id !== 'tree-container') {
+    parent.style.display = 'block';
+    const prevToggle = parent.previousElementSibling;
+    if (prevToggle) {
+      const t = prevToggle.querySelector('.tree-toggle');
+      if (t) t.textContent = '\u25BE';
+    }
+    const grandparent = parent.parentElement;
+    parent = grandparent ? grandparent.closest('ul') : null;
+  }
+  // Scroll into view
+  row.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+}
+
+// ============================================================
+// SIDEBAR: SEARCH
+// ============================================================
+function initSearch() {
+  const input = document.getElementById('search-input');
+  input.addEventListener('input', () => {
+    const q = input.value.toLowerCase().trim();
+    const rows = document.querySelectorAll('#tree-container .tree-row');
+    if (!q) {
+      rows.forEach(r => { r.classList.remove('search-match', 'dimmed'); });
+      if (nodeElements) nodeElements.attr('stroke-width', 0.5).attr('stroke', 'rgba(255,255,255,0.2)');
+      return;
+    }
+    const matchedIds = new Set();
+    rows.forEach(r => {
+      const nid = r.dataset.nodeId;
+      const n = nid != null ? nodes.find(nd => nd.id === +nid) : null;
+      const text = (r.querySelector('.tree-name')?.textContent || '').toLowerCase();
+      const title = n ? n.title.toLowerCase() : '';
+      const match = text.includes(q) || title.includes(q);
+      r.classList.toggle('search-match', match);
+      r.classList.toggle('dimmed', !match);
+      if (match && n) matchedIds.add(n.id);
+      // Expand ancestors of matches
+      if (match) {
+        let p = r.closest('ul');
+        while (p && p.id !== 'tree-container') {
+          p.style.display = 'block';
+          p = p.parentElement?.closest('ul');
+        }
+      }
+    });
+    // Highlight matching nodes in graph
+    if (nodeElements) {
+      nodeElements
+        .attr('stroke-width', d => matchedIds.has(d.id) ? 2 : 0.5)
+        .attr('stroke', d => matchedIds.has(d.id) ? '#56B4E9' : 'rgba(255,255,255,0.2)');
+    }
+  });
+}
+
+// ============================================================
+// SIDEBAR: CATEGORY TOGGLES
+// ============================================================
+function initCategoryToggles() {
+  const container = document.getElementById('cat-toggles');
+  const groupCounts = {};
+  for (const n of nodes) groupCounts[n.group] = (groupCounts[n.group] || 0) + 1;
+
+  for (const [group, label] of Object.entries(GROUP_LABELS)) {
+    if (!groupCounts[group]) continue;
+    const row = document.createElement('div');
+    row.className = 'cat-row';
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = true; cb.id = 'cat-' + group;
+
+    const dot = document.createElement('span');
+    dot.className = 'cat-dot';
+    dot.style.background = WONG[group];
+
+    const lbl = document.createElement('label');
+    lbl.htmlFor = 'cat-' + group;
+    lbl.textContent = label;
+
+    const cnt = document.createElement('span');
+    cnt.className = 'cat-count';
+    cnt.textContent = groupCounts[group];
+
+    row.append(cb, dot, lbl, cnt);
+    container.appendChild(row);
+
+    cb.addEventListener('change', () => {
+      if (cb.checked) visibleGroups.add(group);
+      else visibleGroups.delete(group);
+      updateNodeAppearance();
+      if (selectedNode) applySelection();
+    });
+  }
+}
+
+// ============================================================
+// SIDEBAR: GA CONTROLS
+// ============================================================
+function initGAControls() {
+  if (!gaData) return;
+
+  const yearSlider = document.getElementById('year-slider');
+  yearSlider.addEventListener('input', () => {
+    currentYear = gaData.years[+yearSlider.value];
+    document.getElementById('year-label').textContent = currentYear;
+    if (currentMode === 'traffic') {
+      computeTrafficScale();
+      updateNodeAppearance();
+      updateLegend();
+      if (selectedNode) applySelection();
+    }
+  });
+
+  document.querySelectorAll('input[name="traffic-type"]').forEach(r => {
+    r.addEventListener('change', () => {
+      trafficType = r.value;
+      if (currentMode === 'traffic') {
+        computeTrafficScale();
+        updateNodeAppearance();
+        if (selectedNode) applySelection();
+      }
+    });
+  });
+}
+
+// ============================================================
+// MODE SWITCHING
+// ============================================================
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.mode === mode));
+
+  const gaCtrl = document.getElementById('ga-controls');
+  gaCtrl.classList.toggle('visible', mode === 'traffic');
+
+  if (mode === 'traffic') computeTrafficScale();
+  updateNodeAppearance();
+  updateLegend();
+  updateStats();
+  if (selectedNode) applySelection();
+}
+
+// ============================================================
+// LEGEND
+// ============================================================
+function updateLegend() {
+  const legend = document.getElementById('legend');
+  let html = '';
+
+  if (currentMode === 'structure') {
+    html += '<h4>Section</h4>';
+    for (const [group, label] of Object.entries(GROUP_LABELS)) {
+      if (!nodes.some(n => n.group === group)) continue;
+      html += `<div class="legend-item"><span class="legend-dot" style="background:${WONG[group]}"></span>${label}</div>`;
+    }
+    html += '<div class="legend-sep"></div><h4>Node size = inbound links</h4>';
+    html += '<div class="size-row"><span class="size-circle" style="width:6px;height:6px;"></span><span class="size-label">Leaf</span></div>';
+    html += '<div class="size-row"><span class="size-circle" style="width:16px;height:16px;"></span><span class="size-label">Hub</span></div>';
+    html += '<div class="size-row"><span class="size-circle" style="width:24px;height:24px;"></span><span class="size-label">Homepage</span></div>';
+  } else {
+    html += '<h4>Traffic (' + currentYear + ')</h4>';
+    html += '<div class="gradient-bar" style="background:linear-gradient(to right,#0072B2,#56B4E9,#E69F00);"></div>';
+    html += '<div class="gradient-labels"><span>Low</span><span>High</span></div>';
+    html += '<div class="legend-sep"></div>';
+    html += '<div class="legend-item"><span class="legend-dot" style="background:#444"></span>No data</div>';
+    html += '<div class="legend-sep"></div><h4>Node size = sessions</h4>';
+  }
+
+  legend.innerHTML = html;
+}
+
+// ============================================================
+// STATS
+// ============================================================
+function updateStats() {
+  const stats = document.getElementById('stats');
+  const visible = nodes.filter(n => visibleGroups.has(n.group)).length;
+  let html = `<span class="sl">Pages:</span> ${visible}/${nodes.length}<br>`;
+  html += `<span class="sl">Content edges:</span> ${contentEdges.length.toLocaleString()}<br>`;
+  html += `<span class="sl">Mode:</span> ${currentMode === 'structure' ? 'Structure' : 'Traffic'}`;
+  if (currentMode === 'traffic' && gaData) {
+    let totalSessions = 0;
+    for (const n of nodes) totalSessions += getTrafficSessions(n);
+    html += `<br><span class="sl">Sessions (${currentYear}):</span> ${totalSessions.toLocaleString()}`;
+  }
+  stats.innerHTML = html;
+}
+
+// ============================================================
+// ZOOM
+// ============================================================
+function initZoom() {
+  zoomBehavior = d3.zoom()
+    .scaleExtent([0.1, 10])
+    .on('zoom', (ev) => {
+      currentTransform = ev.transform;
+      gNodes.attr('transform', ev.transform);
+      // Redraw edges if any are showing
+      if (selectedNode) {
+        const neighborhood = bfs(selectedNode.id, depthValue);
+        drawEdges(collectNeighborhoodEdges(neighborhood), currentTransform);
+      } else if (hoveredNode) {
+        const adj = contentAdj.get(hoveredNode.id) || [];
+        drawEdges(adj, currentTransform);
+      } else {
+        clearCanvas();
+      }
+    });
+
+  svg.call(zoomBehavior);
+  // Click background to deselect
+  svg.on('click', () => clearSelection());
+}
+
+function zoomToNode(d) {
+  const w = container.clientWidth;
+  const h = container.clientHeight;
+  const scale = 2;
+  const tx = w / 2 - d.x * scale;
+  const ty = h / 2 - d.y * scale;
+  svg.transition().duration(500)
+    .call(zoomBehavior.transform, d3.zoomIdentity.translate(tx, ty).scale(scale));
+}
+
+// ============================================================
+// DEPTH SLIDER
+// ============================================================
+function initDepthSlider() {
+  const slider = document.getElementById('depth-slider');
+  const label = document.getElementById('depth-value');
+  slider.addEventListener('input', () => {
+    depthValue = +slider.value;
+    label.textContent = depthValue + (depthValue === 1 ? ' hop' : ' hops');
+    if (selectedNode) applySelection();
+  });
+}
+
+// ============================================================
+// RESIZE
+// ============================================================
+function onResize() {
+  resizeCanvas();
+  svg.attr('width', container.clientWidth).attr('height', container.clientHeight);
+  if (selectedNode) applySelection();
+}
+
+// ============================================================
+// INIT
+// ============================================================
+async function init() {
+  try {
+    await loadData();
+  } catch(e) {
+    document.getElementById('loading').innerHTML =
+      `<span style="color:#D55E00;">Error loading data: ${e.message}</span>`;
+    return;
+  }
+
+  const w = container.clientWidth;
+  const h = container.clientHeight;
+
+  resizeCanvas();
+  svg.attr('width', w).attr('height', h);
+
+  // Force simulation
+  simulation = createSimulation(nodes, contentEdges, w, h);
+
+  // Render nodes
+  renderNodes();
+
+  // Simulation tick
+  simulation.on('tick', () => {
+    nodeElements.attr('cx', d => d.x).attr('cy', d => d.y);
+    // Redraw edges during simulation if selection active
+    if (selectedNode) {
+      const neighborhood = bfs(selectedNode.id, depthValue);
+      drawEdges(collectNeighborhoodEdges(neighborhood), currentTransform);
+    }
+  });
+
+  // Zoom
+  initZoom();
+
+  // Sidebar
+  const tree = buildTree();
+  const treeUl = document.createElement('ul');
+  // Render root's direct node (homepage) as first item
+  if (tree.graphNode) {
+    const li = document.createElement('li');
+    const row = document.createElement('div');
+    row.className = 'tree-row';
+    row.innerHTML = `<span class="tree-toggle"> </span><span class="tree-dot" style="background:${WONG[tree.graphNode.group] || '#999'}"></span><span class="tree-name">/</span>`;
+    row.dataset.nodeId = tree.graphNode.id;
+    treeNodeMap.set(tree.graphNode.id, row);
+    row.addEventListener('click', () => { onClick(tree.graphNode); zoomToNode(tree.graphNode); });
+    li.appendChild(row);
+    treeUl.appendChild(li);
+  }
+  renderTree(tree, 0, treeUl);
+  document.getElementById('tree-container').appendChild(treeUl);
+
+  initSearch();
+  initCategoryToggles();
+  initDepthSlider();
+  initGAControls();
+
+  // Mode buttons
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    b.addEventListener('click', () => setMode(b.dataset.mode));
+  });
+
+  // Legend & stats
+  updateLegend();
+  updateStats();
+
+  // Resize
+  window.addEventListener('resize', onResize);
+
+  // Hide loading
+  document.getElementById('loading').classList.add('hidden');
+}
+
+init();
+</script>
+</body>
+</html>

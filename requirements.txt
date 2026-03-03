@@ -1,0 +1,4 @@
+requests
+beautifulsoup4
+google-analytics-data
+google-auth

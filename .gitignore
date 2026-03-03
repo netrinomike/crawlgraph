@@ -1,0 +1,22 @@
+# Generated data files (users generate their own)
+graph.json
+traffic.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Credentials
+*.json
+!package.json
+service_account.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
