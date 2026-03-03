@@ -700,7 +700,7 @@ function getTrafficColor(d) {
   if (s === 0) return '#444';
   const logS = Math.log10(s + 1);
   const t = Math.min(logS / maxTrafficLog, 1);
-  return d3.interpolateRgb('#22c55e', '#dc2626')(t);
+  return d3.piecewise(d3.interpolateRgb, ['#0072B2', '#E69F00', '#D55E00'])(t);
 }
 
 // ============================================================
@@ -1220,7 +1220,7 @@ function updateLegend() {
     html += '<div class="size-row"><span class="size-circle" style="width:24px;height:24px;"></span><span class="size-label">Homepage</span></div>';
   } else {
     html += '<h4>Traffic (' + currentYear + ')</h4>';
-    html += '<div class="gradient-bar" style="background:linear-gradient(to right,#22c55e,#eab308,#dc2626);"></div>';
+    html += '<div class="gradient-bar" style="background:linear-gradient(to right,#0072B2,#E69F00,#D55E00);"></div>';
     html += '<div class="gradient-labels"><span>Low</span><span>High</span></div>';
     html += '<div class="legend-sep"></div>';
     html += '<div class="legend-item"><span class="legend-dot" style="background:#444"></span>No data</div>';
